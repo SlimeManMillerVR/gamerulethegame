@@ -4,24 +4,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Roles & Rules</title>
+<title>Game</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
     background: #21102f;
     color: white;
     font-family: Arial, Helvetica, sans-serif;
-    min-height: 100vh;
+    overflow: hidden;
 }
 
-button, input {
-    font-family: inherit;
-}
+button, input { font-family: inherit; }
 
 button {
     background: #39204e;
@@ -34,8 +30,21 @@ button {
     transition: 0.2s;
 }
 
-button:hover {
-    background: #563275;
+button:hover { background: #563275; }
+
+#home {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#playButton {
+    font-size: 25px;
+    padding: 20px 65px;
+    background: #593477;
+    border: 2px solid #9870b8;
 }
 
 .bottom-buttons {
@@ -44,27 +53,27 @@ button:hover {
     bottom: 25px;
     display: flex;
     gap: 12px;
+    z-index: 10;
 }
 
 .window {
     display: none;
     position: fixed;
+    z-index: 20;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     width: min(430px, 90vw);
+    max-height: 80vh;
+    overflow-y: auto;
     background: #301941;
     border: 1px solid #79549a;
     padding: 25px;
     box-shadow: 0 10px 50px #0008;
     text-align: center;
-    max-height: 80vh;
-    overflow-y: auto;
 }
 
-.window h2 {
-    margin-top: 5px;
-}
+.window h2 { margin-top: 5px; }
 
 .close {
     position: absolute;
@@ -80,9 +89,7 @@ button:hover {
     margin-top: 25px;
 }
 
-.options button {
-    width: 100%;
-}
+.options button { width: 100%; }
 
 .rules {
     text-align: left;
@@ -101,10 +108,6 @@ input {
     outline: none;
 }
 
-#banPanel {
-    width: min(500px, 92vw);
-}
-
 .info {
     background: #21102f;
     border: 1px solid #765493;
@@ -114,33 +117,81 @@ input {
     overflow-wrap: anywhere;
 }
 
-.info p {
-    margin: 8px 0;
-}
-
 .action-buttons {
     display: flex;
     gap: 12px;
     margin-top: 20px;
 }
 
-.action-buttons button {
-    flex: 1;
-}
-
-#status {
-    min-height: 20px;
-    font-weight: bold;
-    margin-top: 15px;
-}
+.action-buttons button { flex: 1; }
 
 #banButton {
     background: #792c42;
     border-color: #b94b65;
 }
 
-#banButton:hover {
-    background: #a63852;
+/* GAME */
+
+#game {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #8cc7ed;
+}
+
+#world {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+#controls {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    z-index: 5;
+}
+
+#dpad {
+    display: grid;
+    grid-template-columns: 52px 52px 52px;
+    grid-template-rows: 52px 52px;
+    gap: 5px;
+}
+
+.move {
+    padding: 0;
+    font-size: 23px;
+    background: #21102fbb;
+    border: 1px solid #ffffff88;
+    border-radius: 7px;
+    touch-action: none;
+    user-select: none;
+}
+
+#up { grid-column: 2; grid-row: 1; }
+#left { grid-column: 1; grid-row: 2; }
+#down { grid-column: 2; grid-row: 2; }
+#right { grid-column: 3; grid-row: 2; }
+
+#backButton {
+    background: #21102fdd;
+    border: 1px solid white;
+    height: 48px;
+    padding: 0 17px;
+}
+
+#gameInfo {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: #21102fbb;
+    padding: 10px 15px;
+    font-size: 13px;
+    z-index: 5;
 }
 
 @media(max-width: 500px) {
@@ -148,16 +199,43 @@ input {
         right: 15px;
         bottom: 15px;
     }
+
+    #controls {
+        left: 10px;
+        bottom: 15px;
+        gap: 8px;
+    }
+
+    #dpad {
+        grid-template-columns: 43px 43px 43px;
+        grid-template-rows: 43px 43px;
+        gap: 4px;
+    }
+
+    .move { font-size: 19px; }
+
+    #backButton {
+        font-size: 11px;
+        padding: 0 10px;
+    }
 }
 </style>
 </head>
 
 <body>
 
-<div class="bottom-buttons">
+<!-- HOME SCREEN -->
+
+<div id="home">
+    <button id="playButton" onclick="startGame()">PLAY</button>
+</div>
+
+<div class="bottom-buttons" id="homeButtons">
     <button onclick="openWindow('roles')">ROLES</button>
     <button onclick="openWindow('rules')">RULES</button>
 </div>
+
+<!-- RULES -->
 
 <div class="window" id="rules">
     <button class="close" onclick="closeAll()">X</button>
@@ -171,6 +249,8 @@ input {
     </ul>
 </div>
 
+<!-- ROLES -->
+
 <div class="window" id="roles">
     <button class="close" onclick="closeAll()">X</button>
     <h2>ROLES</h2>
@@ -180,14 +260,19 @@ input {
     </div>
 </div>
 
+<!-- LOGIN -->
+
 <div class="window" id="login">
     <button class="close" onclick="closeAll()">X</button>
     <h2 id="loginTitle">LOGIN</h2>
     <input id="username" placeholder="Enter username">
-    <input id="password" type="password" placeholder="Enter password" style="display:none">
+    <input id="password" type="password"
+           placeholder="Enter password" style="display:none">
     <button onclick="login()">CONTINUE</button>
     <p id="message"></p>
 </div>
+
+<!-- MODERATOR PANEL -->
 
 <div class="window" id="panel">
     <button class="close" onclick="closeAll()">X</button>
@@ -195,17 +280,16 @@ input {
     <button onclick="openBanPanel()">START</button>
 </div>
 
+<!-- BAN PANEL -->
+
 <div class="window" id="banPanel">
     <button class="close" onclick="closeAll()">X</button>
-
     <h2>BAN PANEL</h2>
 
     <div class="info">
         <p><strong>USER:</strong></p>
         <p id="userName">---</p>
-
         <hr style="border-color:#765493">
-
         <p><strong>REASON:</strong></p>
         <p id="reason">---</p>
     </div>
@@ -218,29 +302,362 @@ input {
     <p id="status"></p>
 </div>
 
+<!-- GAME SCREEN -->
+
+<div id="game">
+    <canvas id="world"></canvas>
+
+    <div id="gameInfo">GRASSLAND WORLD</div>
+
+    <div id="controls">
+
+        <div id="dpad">
+            <button class="move" id="up">▲</button>
+            <button class="move" id="left">◀</button>
+            <button class="move" id="down">▼</button>
+            <button class="move" id="right">▶</button>
+        </div>
+
+        <button id="backButton" onclick="backHome()">BACK</button>
+
+    </div>
+</div>
+
+<script type="module">
+import * as THREE from
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+let scene, camera, renderer;
+let player = new THREE.Vector3(0, 0, 0);
+let worldChunks = new Map();
+let gameStarted = false;
+
+const chunkSize = 16;
+const renderDistance = 2;
+
+const grassMaterial = new THREE.MeshLambertMaterial({
+    color: 0x58a832
+});
+
+const dirtMaterial = new THREE.MeshLambertMaterial({
+    color: 0x87502d
+});
+
+const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+const dummy = new THREE.Object3D();
+
+function terrainHeight(x, z) {
+    return Math.floor(
+        2 +
+        Math.sin(x * 0.12) * 0.7 +
+        Math.cos(z * 0.13) * 0.7 +
+        Math.sin((x + z) * 0.08) * 0.5
+    );
+}
+
+function makeChunk(cx, cz) {
+    const key = cx + "," + cz;
+
+    if (worldChunks.has(key)) return;
+
+    const grassPositions = [];
+    const dirtPositions = [];
+
+    for (let x = 0; x < chunkSize; x++) {
+        for (let z = 0; z < chunkSize; z++) {
+
+            const wx = cx * chunkSize + x;
+            const wz = cz * chunkSize + z;
+
+            const height = terrainHeight(wx, wz);
+
+            grassPositions.push([wx, height, wz]);
+
+            for (let y = 0; y < height; y++) {
+                dirtPositions.push([wx, y, wz]);
+            }
+        }
+    }
+
+    const group = new THREE.Group();
+
+    const grassMesh = new THREE.InstancedMesh(
+        cubeGeometry,
+        grassMaterial,
+        grassPositions.length
+    );
+
+    grassPositions.forEach((p, i) => {
+        dummy.position.set(p[0], p[1], p[2]);
+        dummy.updateMatrix();
+        grassMesh.setMatrixAt(i, dummy.matrix);
+    });
+
+    grassMesh.instanceMatrix.needsUpdate = true;
+    group.add(grassMesh);
+
+    const dirtMesh = new THREE.InstancedMesh(
+        cubeGeometry,
+        dirtMaterial,
+        dirtPositions.length
+    );
+
+    dirtPositions.forEach((p, i) => {
+        dummy.position.set(p[0], p[1], p[2]);
+        dummy.updateMatrix();
+        dirtMesh.setMatrixAt(i, dummy.matrix);
+    });
+
+    dirtMesh.instanceMatrix.needsUpdate = true;
+    group.add(dirtMesh);
+
+    scene.add(group);
+    worldChunks.set(key, group);
+}
+
+function updateChunks() {
+    const cx = Math.floor(player.x / chunkSize);
+    const cz = Math.floor(player.z / chunkSize);
+
+    for (let x = cx - renderDistance; x <= cx + renderDistance; x++) {
+        for (let z = cz - renderDistance; z <= cz + renderDistance; z++) {
+            makeChunk(x, z);
+        }
+    }
+
+    for (const [key, group] of worldChunks) {
+        const [x, z] = key.split(",").map(Number);
+
+        if (
+            Math.abs(x - cx) > renderDistance + 1 ||
+            Math.abs(z - cz) > renderDistance + 1
+        ) {
+            scene.remove(group);
+
+            group.children.forEach(mesh => {
+                mesh.dispose?.();
+            });
+
+            worldChunks.delete(key);
+        }
+    }
+}
+
+function startGame() {
+    document.getElementById("home").style.display = "none";
+    document.getElementById("homeButtons").style.display = "none";
+    closeAll();
+
+    document.getElementById("game").style.display = "block";
+
+    if (!gameStarted) {
+        initializeGame();
+        gameStarted = true;
+    } else {
+        updateChunks();
+        animate();
+    }
+}
+
+function initializeGame() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87bfe8);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x536d37, 2));
+
+    const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+    sunlight.position.set(30, 60, 20);
+    scene.add(sunlight);
+
+    camera = new THREE.PerspectiveCamera(
+        70,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+    );
+
+    renderer = new THREE.WebGLRenderer({
+        canvas: document.getElementById("world"),
+        antialias: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    updateChunks();
+    animate();
+}
+
+function updateCamera() {
+    const height = terrainHeight(
+        Math.round(player.x),
+        Math.round(player.z)
+    );
+
+    const target = new THREE.Vector3(
+        player.x,
+        height + 1,
+        player.z
+    );
+
+    const cameraPosition = new THREE.Vector3(
+        player.x + 9,
+        height + 9,
+        player.z + 11
+    );
+
+    camera.position.lerp(cameraPosition, 0.12);
+    camera.lookAt(target);
+}
+
+let animationId;
+
+function animate() {
+    if (document.getElementById("game").style.display === "none") {
+        return;
+    }
+
+    animationId = requestAnimationFrame(animate);
+
+    updateCamera();
+
+    renderer.render(scene, camera);
+}
+
+// MOVEMENT
+
+const keys = {
+    up: false,
+    down: false,
+    left: false,
+    right: false
+};
+
+function movePlayer() {
+    let moved = false;
+
+    if (keys.up) {
+        player.z -= 0.12;
+        moved = true;
+    }
+
+    if (keys.down) {
+        player.z += 0.12;
+        moved = true;
+    }
+
+    if (keys.left) {
+        player.x -= 0.12;
+        moved = true;
+    }
+
+    if (keys.right) {
+        player.x += 0.12;
+        moved = true;
+    }
+
+    if (moved) {
+        updateChunks();
+    }
+}
+
+function movementLoop() {
+    if (document.getElementById("game").style.display !== "none") {
+        movePlayer();
+    }
+
+    requestAnimationFrame(movementLoop);
+}
+
+movementLoop();
+
+// KEYBOARD CONTROLS
+
+window.addEventListener("keydown", e => {
+    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
+        keys.up = true;
+        e.preventDefault();
+    }
+
+    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") {
+        keys.down = true;
+        e.preventDefault();
+    }
+
+    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+        keys.left = true;
+        e.preventDefault();
+    }
+
+    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+        keys.right = true;
+        e.preventDefault();
+    }
+});
+
+window.addEventListener("keyup", e => {
+    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") keys.up = false;
+    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") keys.down = false;
+    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = false;
+    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = false;
+});
+
+// ON-SCREEN BUTTONS
+
+function setupMoveButton(id, direction) {
+    const button = document.getElementById(id);
+
+    button.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        keys[direction] = true;
+        button.setPointerCapture(e.pointerId);
+    });
+
+    button.addEventListener("pointerup", () => {
+        keys[direction] = false;
+    });
+
+    button.addEventListener("pointercancel", () => {
+        keys[direction] = false;
+    });
+
+    button.addEventListener("lostpointercapture", () => {
+        keys[direction] = false;
+    });
+}
+
+setupMoveButton("up", "up");
+setupMoveButton("down", "down");
+setupMoveButton("left", "left");
+setupMoveButton("right", "right");
+
+window.addEventListener("resize", () => {
+    if (!renderer || !camera) return;
+
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function backHome() {
+    document.getElementById("game").style.display = "none";
+    document.getElementById("home").style.display = "flex";
+    document.getElementById("homeButtons").style.display = "flex";
+
+    Object.keys(keys).forEach(key => keys[key] = false);
+
+    cancelAnimationFrame(animationId);
+}
+
+window.startGame = startGame;
+window.backHome = backHome;
+
+</script>
+
 <script>
-let currentRole = "";
-
-const users = [];
-
-for (let i = 1; i <= 99; i++) {
-    users.push("LILHOTDOG" + String(i).padStart(2, "0"));
-}
-
-for (let i = 2; i <= 5; i++) {
-    users.push("JRULER_THELOL" + i);
-}
-
-const reasons = [
-    "INAPPROPRIATE NAME",
-    "CHEATS / EXPLOITS",
-    "USING BAD LANGUAGE",
-    "BUG ABUSING",
-    "AFK FARMING"
-];
-
-let currentUser = "";
-let currentReason = "";
+// MENUS AND MODERATOR SYSTEM
 
 function openWindow(id) {
     closeAll();
@@ -252,6 +669,8 @@ function closeAll() {
         w.style.display = "none";
     });
 }
+
+let currentRole = "";
 
 function openLogin(role) {
     currentRole = role;
@@ -278,8 +697,10 @@ function login() {
         return;
     }
 
-    if (username === "COOLEST_GUY" &&
-        password === "COOLES-FX57/APP") {
+    if (
+        username === "COOLEST_GUY" &&
+        password === "COOLES-FX57/APP"
+    ) {
         openWindow("panel");
     } else {
         document.getElementById("message").textContent =
@@ -287,31 +708,48 @@ function login() {
     }
 }
 
+const users = [];
+
+for (let i = 1; i <= 99; i++) {
+    users.push("LILHOTDOG" + String(i).padStart(2, "0"));
+}
+
+for (let i = 2; i <= 5; i++) {
+    users.push("JRULER_THELOL" + i);
+}
+
+const reasons = [
+    "INAPPROPRIATE NAME",
+    "CHEATS / EXPLOITS",
+    "USING BAD LANGUAGE",
+    "BUG ABUSING",
+    "AFK FARMING"
+];
+
+let currentUser = "";
+
 function openBanPanel() {
     openWindow("banPanel");
     nextUser(false);
 }
 
 function nextUser(wasBanned) {
-    if (wasBanned) {
-        document.getElementById("status").textContent = "BANNED";
-    } else {
-        document.getElementById("status").textContent = "";
-    }
+    document.getElementById("status").textContent =
+        wasBanned ? "BANNED" : "";
 
     let newUser;
 
     do {
         newUser = users[Math.floor(Math.random() * users.length)];
-    } while (newUser === currentUser && users.length > 1);
+    } while (newUser === currentUser);
 
     currentUser = newUser;
 
-    currentReason =
+    const randomReason =
         reasons[Math.floor(Math.random() * reasons.length)];
 
     document.getElementById("userName").textContent = currentUser;
-    document.getElementById("reason").textContent = currentReason;
+    document.getElementById("reason").textContent = randomReason;
 }
 </script>
 
