@@ -136,14 +136,19 @@ input {
     display: none;
     position: fixed;
     inset: 0;
-    background: #8cc7ed;
+    background: #87bfe8;
+    touch-action: none;
+    user-select: none;
 }
 
 #world {
     width: 100%;
     height: 100%;
     display: block;
+    touch-action: none;
 }
+
+/* MOVEMENT CONTROLS */
 
 #controls {
     position: absolute;
@@ -151,7 +156,7 @@ input {
     left: 20px;
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 12px;
     z-index: 5;
 }
 
@@ -184,14 +189,16 @@ input {
     padding: 0 17px;
 }
 
-#gameInfo {
+/* FIRST PERSON HAND */
+
+#hand {
     position: absolute;
-    top: 15px;
-    left: 15px;
-    background: #21102fbb;
-    padding: 10px 15px;
-    font-size: 13px;
-    z-index: 5;
+    right: -15px;
+    bottom: -25px;
+    width: 145px;
+    height: 190px;
+    pointer-events: none;
+    z-index: 4;
 }
 
 @media(max-width: 500px) {
@@ -218,13 +225,18 @@ input {
         font-size: 11px;
         padding: 0 10px;
     }
+
+    #hand {
+        width: 105px;
+        height: 145px;
+        right: -12px;
+        bottom: -18px;
+    }
 }
 </style>
 </head>
 
 <body>
-
-<!-- HOME SCREEN -->
 
 <div id="home">
     <button id="playButton" onclick="startGame()">PLAY</button>
@@ -234,8 +246,6 @@ input {
     <button onclick="openWindow('roles')">ROLES</button>
     <button onclick="openWindow('rules')">RULES</button>
 </div>
-
-<!-- RULES -->
 
 <div class="window" id="rules">
     <button class="close" onclick="closeAll()">X</button>
@@ -249,8 +259,6 @@ input {
     </ul>
 </div>
 
-<!-- ROLES -->
-
 <div class="window" id="roles">
     <button class="close" onclick="closeAll()">X</button>
     <h2>ROLES</h2>
@@ -259,8 +267,6 @@ input {
         <button onclick="openLogin('experimental')">EXPERIMENTAL</button>
     </div>
 </div>
-
-<!-- LOGIN -->
 
 <div class="window" id="login">
     <button class="close" onclick="closeAll()">X</button>
@@ -272,15 +278,11 @@ input {
     <p id="message"></p>
 </div>
 
-<!-- MODERATOR PANEL -->
-
 <div class="window" id="panel">
     <button class="close" onclick="closeAll()">X</button>
     <h2>MODERATOR PANEL</h2>
     <button onclick="openBanPanel()">START</button>
 </div>
-
-<!-- BAN PANEL -->
 
 <div class="window" id="banPanel">
     <button class="close" onclick="closeAll()">X</button>
@@ -302,12 +304,11 @@ input {
     <p id="status"></p>
 </div>
 
-<!-- GAME SCREEN -->
+<!-- GAME -->
 
 <div id="game">
-    <canvas id="world"></canvas>
 
-    <div id="gameInfo">GRASSLAND WORLD</div>
+    <canvas id="world"></canvas>
 
     <div id="controls">
 
@@ -321,6 +322,19 @@ input {
         <button id="backButton" onclick="backHome()">BACK</button>
 
     </div>
+
+    <!-- BLOCKY HAND -->
+    <svg id="hand" viewBox="0 0 145 190">
+        <path d="M65 190 L78 104 L128 94 L145 190 Z"
+              fill="#b97948" stroke="#75472e" stroke-width="3"/>
+        <path d="M78 110 L83 65 L96 59 L106 72 L108 105 Z"
+              fill="#d39762" stroke="#75472e" stroke-width="3"/>
+        <path d="M95 65 L103 40 L116 42 L119 70 Z"
+              fill="#d39762" stroke="#75472e" stroke-width="3"/>
+        <path d="M112 91 L119 65 L133 68 L132 99 Z"
+              fill="#d39762" stroke="#75472e" stroke-width="3"/>
+    </svg>
+
 </div>
 
 <script type="module">
@@ -331,6 +345,10 @@ let scene, camera, renderer;
 let player = new THREE.Vector3(0, 0, 0);
 let worldChunks = new Map();
 let gameStarted = false;
+
+let yaw = 0;
+let dragging = false;
+let lastPointerX = 0;
 
 const chunkSize = 16;
 const renderDistance = 2;
@@ -343,8 +361,15 @@ const dirtMaterial = new THREE.MeshLambertMaterial({
     color: 0x87502d
 });
 
-const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+const woodMaterial = new THREE.MeshLambertMaterial({
+    color: 0x79502e
+});
 
+const leavesMaterial = new THREE.MeshLambertMaterial({
+    color: 0x28752c
+});
+
+const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
 const dummy = new THREE.Object3D();
 
 function terrainHeight(x, z) {
@@ -356,6 +381,13 @@ function terrainHeight(x, z) {
     );
 }
 
+// DETERMINISTIC RANDOM TREES
+
+function randomValue(x, z) {
+    const value = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+    return value - Math.floor(value);
+}
+
 function makeChunk(cx, cz) {
     const key = cx + "," + cz;
 
@@ -363,6 +395,8 @@ function makeChunk(cx, cz) {
 
     const grassPositions = [];
     const dirtPositions = [];
+    const woodPositions = [];
+    const leafPositions = [];
 
     for (let x = 0; x < chunkSize; x++) {
         for (let z = 0; z < chunkSize; z++) {
@@ -377,40 +411,74 @@ function makeChunk(cx, cz) {
             for (let y = 0; y < height; y++) {
                 dirtPositions.push([wx, y, wz]);
             }
+
+            // Sparse trees: only some positions are selected
+            const treeChance = randomValue(wx, wz);
+
+            if (
+                treeChance > 0.985 &&
+                randomValue(wx + 50, wz + 50) > 0.3
+            ) {
+                // Keep trees away from starting position
+                if (Math.abs(wx) < 5 && Math.abs(wz) < 5) continue;
+
+                const treeHeight = 3 + Math.floor(
+                    randomValue(wx + 10, wz + 10) * 3
+                );
+
+                for (let ty = 1; ty <= treeHeight; ty++) {
+                    woodPositions.push([wx, height + ty, wz]);
+                }
+
+                // Blocky leaves
+                for (let lx = -2; lx <= 2; lx++) {
+                    for (let lz = -2; lz <= 2; lz++) {
+                        for (let ly = treeHeight - 1; ly <= treeHeight + 1; ly++) {
+
+                            if (
+                                Math.abs(lx) + Math.abs(lz) +
+                                Math.abs(ly - treeHeight) <= 4
+                            ) {
+                                if (lx === 0 && lz === 0 && ly <= treeHeight) continue;
+
+                                leafPositions.push([
+                                    wx + lx,
+                                    height + ly,
+                                    wz + lz
+                                ]);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
     const group = new THREE.Group();
 
-    const grassMesh = new THREE.InstancedMesh(
-        cubeGeometry,
-        grassMaterial,
-        grassPositions.length
-    );
+    function addInstances(positions, material) {
+        if (positions.length === 0) return;
 
-    grassPositions.forEach((p, i) => {
-        dummy.position.set(p[0], p[1], p[2]);
-        dummy.updateMatrix();
-        grassMesh.setMatrixAt(i, dummy.matrix);
-    });
+        const mesh = new THREE.InstancedMesh(
+            cubeGeometry,
+            material,
+            positions.length
+        );
 
-    grassMesh.instanceMatrix.needsUpdate = true;
-    group.add(grassMesh);
+        positions.forEach((p, i) => {
+            dummy.position.set(p[0], p[1], p[2]);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+        });
 
-    const dirtMesh = new THREE.InstancedMesh(
-        cubeGeometry,
-        dirtMaterial,
-        dirtPositions.length
-    );
+        mesh.instanceMatrix.needsUpdate = true;
+        group.add(mesh);
+    }
 
-    dirtPositions.forEach((p, i) => {
-        dummy.position.set(p[0], p[1], p[2]);
-        dummy.updateMatrix();
-        dirtMesh.setMatrixAt(i, dummy.matrix);
-    });
-
-    dirtMesh.instanceMatrix.needsUpdate = true;
-    group.add(dirtMesh);
+    addInstances(dirtPositions, dirtMaterial);
+    addInstances(grassPositions, grassMaterial);
+    addInstances(woodPositions, woodMaterial);
+    addInstances(leafPositions, leavesMaterial);
 
     scene.add(group);
     worldChunks.set(key, group);
@@ -435,13 +503,51 @@ function updateChunks() {
         ) {
             scene.remove(group);
 
-            group.children.forEach(mesh => {
-                mesh.dispose?.();
+            group.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
             });
 
             worldChunks.delete(key);
         }
     }
+}
+
+function initializeGame() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87bfe8);
+
+    scene.add(new THREE.HemisphereLight(
+        0xffffff, 0x536d37, 2
+    ));
+
+    const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+    sunlight.position.set(30, 60, 20);
+    scene.add(sunlight);
+
+    camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+    );
+
+    // First person camera
+    camera.position.set(0, 3.7, 0);
+    scene.add(camera);
+
+    renderer = new THREE.WebGLRenderer({
+        canvas: document.getElementById("world"),
+        antialias: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    player.set(0, 0, 0);
+    yaw = 0;
+
+    updateChunks();
+    animate();
 }
 
 function startGame() {
@@ -460,57 +566,6 @@ function startGame() {
     }
 }
 
-function initializeGame() {
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87bfe8);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x536d37, 2));
-
-    const sunlight = new THREE.DirectionalLight(0xffffff, 2);
-    sunlight.position.set(30, 60, 20);
-    scene.add(sunlight);
-
-    camera = new THREE.PerspectiveCamera(
-        70,
-        window.innerWidth / window.innerHeight,
-        0.1,
-        1000
-    );
-
-    renderer = new THREE.WebGLRenderer({
-        canvas: document.getElementById("world"),
-        antialias: true
-    });
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-
-    updateChunks();
-    animate();
-}
-
-function updateCamera() {
-    const height = terrainHeight(
-        Math.round(player.x),
-        Math.round(player.z)
-    );
-
-    const target = new THREE.Vector3(
-        player.x,
-        height + 1,
-        player.z
-    );
-
-    const cameraPosition = new THREE.Vector3(
-        player.x + 9,
-        height + 9,
-        player.z + 11
-    );
-
-    camera.position.lerp(cameraPosition, 0.12);
-    camera.lookAt(target);
-}
-
 let animationId;
 
 function animate() {
@@ -520,7 +575,17 @@ function animate() {
 
     animationId = requestAnimationFrame(animate);
 
-    updateCamera();
+    // Camera only rotates horizontally
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = yaw;
+    camera.rotation.x = 0;
+    camera.rotation.z = 0;
+
+    camera.position.set(
+        player.x,
+        terrainHeight(Math.round(player.x), Math.round(player.z)) + 1.65,
+        player.z
+    );
 
     renderer.render(scene, camera);
 }
@@ -537,29 +602,40 @@ const keys = {
 function movePlayer() {
     let moved = false;
 
+    // Forward direction relative to camera
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+
+    const sideX = Math.cos(yaw);
+    const sideZ = -Math.sin(yaw);
+
+    const speed = 0.10;
+
     if (keys.up) {
-        player.z -= 0.12;
+        player.x += forwardX * speed;
+        player.z += forwardZ * speed;
         moved = true;
     }
 
     if (keys.down) {
-        player.z += 0.12;
+        player.x -= forwardX * speed;
+        player.z -= forwardZ * speed;
         moved = true;
     }
 
     if (keys.left) {
-        player.x -= 0.12;
+        player.x -= sideX * speed;
+        player.z -= sideZ * speed;
         moved = true;
     }
 
     if (keys.right) {
-        player.x += 0.12;
+        player.x += sideX * speed;
+        player.z += sideZ * speed;
         moved = true;
     }
 
-    if (moved) {
-        updateChunks();
-    }
+    if (moved) updateChunks();
 }
 
 function movementLoop() {
@@ -572,38 +648,29 @@ function movementLoop() {
 
 movementLoop();
 
-// KEYBOARD CONTROLS
+// KEYBOARD
 
 window.addEventListener("keydown", e => {
-    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
-        keys.up = true;
-        e.preventDefault();
-    }
+    const key = e.key.toLowerCase();
 
-    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") {
-        keys.down = true;
-        e.preventDefault();
-    }
+    if (key === "arrowup" || key === "w") keys.up = true;
+    if (key === "arrowdown" || key === "s") keys.down = true;
+    if (key === "arrowleft" || key === "a") keys.left = true;
+    if (key === "arrowright" || key === "d") keys.right = true;
 
-    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
-        keys.left = true;
-        e.preventDefault();
-    }
-
-    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
-        keys.right = true;
-        e.preventDefault();
-    }
+    if (key.startsWith("arrow")) e.preventDefault();
 });
 
 window.addEventListener("keyup", e => {
-    if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") keys.up = false;
-    if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") keys.down = false;
-    if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = false;
-    if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = false;
+    const key = e.key.toLowerCase();
+
+    if (key === "arrowup" || key === "w") keys.up = false;
+    if (key === "arrowdown" || key === "s") keys.down = false;
+    if (key === "arrowleft" || key === "a") keys.left = false;
+    if (key === "arrowright" || key === "d") keys.right = false;
 });
 
-// ON-SCREEN BUTTONS
+// TOUCH BUTTONS
 
 function setupMoveButton(id, direction) {
     const button = document.getElementById(id);
@@ -614,23 +681,58 @@ function setupMoveButton(id, direction) {
         button.setPointerCapture(e.pointerId);
     });
 
-    button.addEventListener("pointerup", () => {
+    function release() {
         keys[direction] = false;
-    });
+    }
 
-    button.addEventListener("pointercancel", () => {
-        keys[direction] = false;
-    });
-
-    button.addEventListener("lostpointercapture", () => {
-        keys[direction] = false;
-    });
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
 }
 
 setupMoveButton("up", "up");
 setupMoveButton("down", "down");
 setupMoveButton("left", "left");
 setupMoveButton("right", "right");
+
+// MOUSE AND TOUCH CAMERA ROTATION
+// No pointer lock. No vertical rotation.
+
+const gameElement = document.getElementById("game");
+
+gameElement.addEventListener("pointerdown", e => {
+    if (e.target.closest("#controls")) return;
+
+    dragging = true;
+    lastPointerX = e.clientX;
+
+    if (gameElement.setPointerCapture) {
+        gameElement.setPointerCapture(e.pointerId);
+    }
+});
+
+gameElement.addEventListener("pointermove", e => {
+    if (!dragging) return;
+
+    const difference = e.clientX - lastPointerX;
+
+    yaw -= difference * 0.005;
+
+    lastPointerX = e.clientX;
+});
+
+function stopDragging() {
+    dragging = false;
+}
+
+gameElement.addEventListener("pointerup", stopDragging);
+gameElement.addEventListener("pointercancel", stopDragging);
+gameElement.addEventListener("lostpointercapture", stopDragging);
+
+window.addEventListener("blur", () => {
+    Object.keys(keys).forEach(k => keys[k] = false);
+    dragging = false;
+});
 
 window.addEventListener("resize", () => {
     if (!renderer || !camera) return;
@@ -646,8 +748,9 @@ function backHome() {
     document.getElementById("home").style.display = "flex";
     document.getElementById("homeButtons").style.display = "flex";
 
-    Object.keys(keys).forEach(key => keys[key] = false);
+    Object.keys(keys).forEach(k => keys[k] = false);
 
+    dragging = false;
     cancelAnimationFrame(animationId);
 }
 
