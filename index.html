@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -328,6 +327,7 @@ let lastPointerX = 0;
 let handGroup;
 let handMoving = false;
 let walkTime = 0;
+let punchTimer = 0;
 
 const chunkSize = 16;
 const renderDistance = 2;
@@ -360,10 +360,9 @@ function terrainHeight(x, z) {
     );
 }
 
-// CREATE 3D HAND
+// CREATE 3D BLOCK HAND (NO FINGERS)
 
 function create3DHand() {
-
     handGroup = new THREE.Group();
 
     const darkGray = new THREE.MeshLambertMaterial({
@@ -372,10 +371,6 @@ function create3DHand() {
 
     const gray = new THREE.MeshLambertMaterial({
         color: 0x999999
-    });
-
-    const lightGray = new THREE.MeshLambertMaterial({
-        color: 0xb0b0b0
     });
 
     function addPart(w, h, d, x, y, z, material) {
@@ -393,33 +388,25 @@ function create3DHand() {
         darkGray
     );
 
-    // GRAY HAND PALM
+    // ONE SOLID GRAY BLOCK FIST - NO FINGERS OR THUMB
     addPart(
-        0.29, 0.28, 0.22,
-        0, 0.12, 0,
+        0.34, 0.30, 0.30,
+        0, 0.12, -0.015,
         gray
     );
 
-    // FINGERS
-    addPart(0.065, 0.19, 0.10, -0.105, 0.32, 0, lightGray);
-    addPart(0.065, 0.22, 0.10, -0.035, 0.34, 0, gray);
-    addPart(0.065, 0.21, 0.10, 0.035, 0.33, 0, lightGray);
-    addPart(0.065, 0.17, 0.10, 0.105, 0.30, 0, gray);
-
-    // THUMB
-    const thumb = addPart(
-        0.13, 0.09, 0.12,
-        -0.19, 0.12, 0,
-        gray
-    );
-
-    thumb.rotation.z = -0.4;
-
-    // Attach to camera
-    handGroup.position.set(0.48, -0.43, -0.85);
+    // Attach to camera, shifted slightly to the right
+    handGroup.position.set(0.54, -0.43, -0.85);
     handGroup.rotation.set(0.15, -0.12, -0.15);
 
     camera.add(handGroup);
+}
+
+function punchHand() {
+    if (!handGroup) return;
+
+    // A new tap/click starts one punch; holding does not repeat it.
+    punchTimer = 1;
 }
 
 // DETERMINISTIC RANDOM TREES
@@ -546,7 +533,6 @@ function updateChunks() {
 // INITIALIZE
 
 function initializeGame() {
-
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87bfe8);
 
@@ -623,43 +609,48 @@ function animate() {
         player.z
     );
 
-    // HAND WALK ANIMATION
-
+    // HAND WALK + SINGLE PUNCH ANIMATION
     if (handGroup) {
+        let walkY = 0;
+        let walkX = 0;
+        let walkRotX = 0.15;
+        let walkRotZ = -0.15;
 
         if (handMoving) {
-
             walkTime += 0.18;
-
-            handGroup.position.y =
-                -0.43 + Math.sin(walkTime) * 0.045;
-
-            handGroup.rotation.x =
-                0.15 + Math.sin(walkTime) * 0.10;
-
-            handGroup.rotation.z =
-                -0.15 + Math.cos(walkTime) * 0.07;
-
-        } else {
-
-            handGroup.position.y = THREE.MathUtils.lerp(
-                handGroup.position.y,
-                -0.43,
-                0.15
-            );
-
-            handGroup.rotation.x = THREE.MathUtils.lerp(
-                handGroup.rotation.x,
-                0.15,
-                0.15
-            );
-
-            handGroup.rotation.z = THREE.MathUtils.lerp(
-                handGroup.rotation.z,
-                -0.15,
-                0.15
-            );
+            walkY = Math.sin(walkTime) * 0.045;
+            walkX = Math.sin(walkTime) * 0.025;
+            walkRotX += Math.sin(walkTime) * 0.10;
+            walkRotZ += Math.cos(walkTime) * 0.07;
         }
+
+        // Smoothly push the fist forward and pull it back once.
+        let punchAmount = 0;
+
+        if (punchTimer > 0) {
+            punchTimer = Math.max(0, punchTimer - 0.085);
+            punchAmount = Math.sin((1 - punchTimer) * Math.PI);
+        }
+
+        handGroup.position.x = THREE.MathUtils.lerp(
+            handGroup.position.x, 0.54 + walkX, 0.35
+        );
+
+        handGroup.position.y = THREE.MathUtils.lerp(
+            handGroup.position.y, -0.43 + walkY - punchAmount * 0.025, 0.35
+        );
+
+        handGroup.position.z = THREE.MathUtils.lerp(
+            handGroup.position.z, -0.85 - punchAmount * 0.28, 0.35
+        );
+
+        handGroup.rotation.x = THREE.MathUtils.lerp(
+            handGroup.rotation.x, walkRotX - punchAmount * 0.65, 0.35
+        );
+
+        handGroup.rotation.z = THREE.MathUtils.lerp(
+            handGroup.rotation.z, walkRotZ, 0.35
+        );
     }
 
     renderer.render(scene, camera);
@@ -675,7 +666,6 @@ const keys = {
 };
 
 function movePlayer() {
-
     let moved = false;
 
     const forwardX = -Math.sin(yaw);
@@ -772,38 +762,70 @@ setupMoveButton("down", "down");
 setupMoveButton("left", "left");
 setupMoveButton("right", "right");
 
-// CAMERA ROTATION - NO POINTER LOCK
+// CAMERA ROTATION + TAP/CLICK TO PUNCH - NO POINTER LOCK
 
 const gameElement = document.getElementById("game");
+let pointerDown = false;
+let pointerMoved = false;
+let pointerStartX = 0;
+let pointerStartY = 0;
 
 gameElement.addEventListener("pointerdown", e => {
     if (e.target.closest("#controls")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
 
-    dragging = true;
+    pointerDown = true;
+    dragging = false;
+    pointerMoved = false;
+    pointerStartX = e.clientX;
+    pointerStartY = e.clientY;
     lastPointerX = e.clientX;
 
     gameElement.setPointerCapture(e.pointerId);
 });
 
 gameElement.addEventListener("pointermove", e => {
-    if (!dragging) return;
+    if (!pointerDown) return;
 
-    const difference = e.clientX - lastPointerX;
+    const totalX = e.clientX - pointerStartX;
+    const totalY = e.clientY - pointerStartY;
 
-    yaw -= difference * 0.005;
+    if (!pointerMoved && Math.hypot(totalX, totalY) > 5) {
+        pointerMoved = true;
+        dragging = true;
+    }
+
+    if (dragging) {
+        const difference = e.clientX - lastPointerX;
+        yaw -= difference * 0.005;
+    }
+
     lastPointerX = e.clientX;
 });
 
-function stopDragging() {
+function finishPointer() {
+    if (pointerDown && !pointerMoved) {
+        punchHand();
+    }
+
+    pointerDown = false;
+    pointerMoved = false;
     dragging = false;
 }
 
-gameElement.addEventListener("pointerup", stopDragging);
-gameElement.addEventListener("pointercancel", stopDragging);
-gameElement.addEventListener("lostpointercapture", stopDragging);
+gameElement.addEventListener("pointerup", finishPointer);
+gameElement.addEventListener("pointercancel", finishPointer);
+
+gameElement.addEventListener("lostpointercapture", () => {
+    pointerDown = false;
+    pointerMoved = false;
+    dragging = false;
+});
 
 window.addEventListener("blur", () => {
     Object.keys(keys).forEach(k => keys[k] = false);
+    pointerDown = false;
+    pointerMoved = false;
     dragging = false;
 });
 
@@ -821,7 +843,6 @@ window.addEventListener("resize", () => {
 // BACK
 
 function backHome() {
-
     document.getElementById("game").style.display = "none";
     document.getElementById("home").style.display = "flex";
     document.getElementById("homeButtons").style.display = "flex";
@@ -871,7 +892,6 @@ function openLogin(role) {
 }
 
 function login() {
-
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
 
@@ -920,7 +940,6 @@ function openBanPanel() {
 }
 
 function nextUser(wasBanned) {
-
     document.getElementById("status").textContent =
         wasBanned ? "BANNED" : "";
 
@@ -938,7 +957,6 @@ function nextUser(wasBanned) {
     document.getElementById("userName").textContent = currentUser;
     document.getElementById("reason").textContent = randomReason;
 }
-
 </script>
 
 </body>
