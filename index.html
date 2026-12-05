@@ -325,9 +325,17 @@ let dragging = false;
 let lastPointerX = 0;
 
 let handGroup;
+let heldWoodMesh;
+let hasWood = false;
 let handMoving = false;
 let walkTime = 0;
 let punchTimer = 0;
+let droppedLogs = [];
+let raycaster;
+let pointerDown = false;
+let pointerMoved = false;
+let pointerStartX = 0;
+let pointerStartY = 0;
 
 const chunkSize = 16;
 const renderDistance = 2;
@@ -373,9 +381,16 @@ function create3DHand() {
         color: 0x999999
     });
 
+    const woodHeldMaterial = new THREE.MeshLambertMaterial({
+        color: 0x79502e
+    });
+
     function addPart(w, h, d, x, y, z, material) {
-        const geometry = new THREE.BoxGeometry(w, h, d);
-        const mesh = new THREE.Mesh(geometry, material);
+        const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            material
+        );
+
         mesh.position.set(x, y, z);
         handGroup.add(mesh);
         return mesh;
@@ -388,14 +403,25 @@ function create3DHand() {
         darkGray
     );
 
-    // ONE SOLID GRAY BLOCK FIST - NO FINGERS OR THUMB
+    // ONE SOLID GRAY BLOCK FIST
     addPart(
         0.34, 0.30, 0.30,
         0, 0.12, -0.015,
         gray
     );
 
-    // Attach to camera, shifted slightly to the right
+    // WOOD HELD IN THE HAND (HIDDEN UNTIL PICKED UP)
+    heldWoodMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.20, 0.20, 0.62),
+        woodHeldMaterial
+    );
+
+    heldWoodMesh.position.set(0.08, 0.10, -0.22);
+    heldWoodMesh.rotation.x = 0.18;
+    heldWoodMesh.visible = false;
+    handGroup.add(heldWoodMesh);
+
+    // Attach to camera, slightly to the right
     handGroup.position.set(0.54, -0.43, -0.85);
     handGroup.rotation.set(0.15, -0.12, -0.15);
 
@@ -404,8 +430,6 @@ function create3DHand() {
 
 function punchHand() {
     if (!handGroup) return;
-
-    // A new tap/click starts one punch; holding does not repeat it.
     punchTimer = 1;
 }
 
@@ -500,7 +524,24 @@ function makeChunk(cx, cz) {
 
     addInstances(dirtPositions, dirtMaterial);
     addInstances(grassPositions, grassMaterial);
-    addInstances(woodPositions, woodMaterial);
+
+    // Individual wood blocks so each one can be clicked
+    woodPositions.forEach(position => {
+        const woodBlock = new THREE.Mesh(
+            cubeGeometry,
+            woodMaterial
+        );
+
+        woodBlock.position.set(
+            position[0],
+            position[1],
+            position[2]
+        );
+
+        woodBlock.userData.isWoodBlock = true;
+        group.add(woodBlock);
+    });
+
     addInstances(leafPositions, leavesMaterial);
 
     scene.add(group);
@@ -555,6 +596,7 @@ function initializeGame() {
 
     // CREATE HAND AFTER CAMERA
     create3DHand();
+    raycaster = new THREE.Raycaster();
 
     renderer = new THREE.WebGLRenderer({
         canvas: document.getElementById("world"),
@@ -609,22 +651,21 @@ function animate() {
         player.z
     );
 
-    // HAND WALK + SINGLE PUNCH ANIMATION
+    // HAND WALK + PUNCH ANIMATION
     if (handGroup) {
         let walkY = 0;
         let walkX = 0;
-        let walkRotX = 0.15;
-        let walkRotZ = -0.15;
+        let targetRotX = 0.15;
+        let targetRotZ = -0.15;
 
         if (handMoving) {
             walkTime += 0.18;
             walkY = Math.sin(walkTime) * 0.045;
             walkX = Math.sin(walkTime) * 0.025;
-            walkRotX += Math.sin(walkTime) * 0.10;
-            walkRotZ += Math.cos(walkTime) * 0.07;
+            targetRotX += Math.sin(walkTime) * 0.10;
+            targetRotZ += Math.cos(walkTime) * 0.07;
         }
 
-        // Smoothly push the fist forward and pull it back once.
         let punchAmount = 0;
 
         if (punchTimer > 0) {
@@ -633,27 +674,130 @@ function animate() {
         }
 
         handGroup.position.x = THREE.MathUtils.lerp(
-            handGroup.position.x, 0.54 + walkX, 0.35
+            handGroup.position.x,
+            0.54 + walkX,
+            0.35
         );
 
         handGroup.position.y = THREE.MathUtils.lerp(
-            handGroup.position.y, -0.43 + walkY - punchAmount * 0.025, 0.35
+            handGroup.position.y,
+            -0.43 + walkY - punchAmount * 0.025,
+            0.35
         );
 
         handGroup.position.z = THREE.MathUtils.lerp(
-            handGroup.position.z, -0.85 - punchAmount * 0.28, 0.35
+            handGroup.position.z,
+            -0.85 - punchAmount * 0.28,
+            0.35
         );
 
         handGroup.rotation.x = THREE.MathUtils.lerp(
-            handGroup.rotation.x, walkRotX - punchAmount * 0.65, 0.35
+            handGroup.rotation.x,
+            targetRotX - punchAmount * 0.65,
+            0.35
         );
 
         handGroup.rotation.z = THREE.MathUtils.lerp(
-            handGroup.rotation.z, walkRotZ, 0.35
+            handGroup.rotation.z,
+            targetRotZ,
+            0.35
         );
     }
 
+    updateDroppedLogs();
+
     renderer.render(scene, camera);
+}
+
+// WOOD PICKUP SYSTEM
+
+function tryPickWood(clientX, clientY) {
+    if (!raycaster || !camera || !scene) return false;
+
+    // If the player already has wood, another block cannot be collected.
+    if (hasWood) return false;
+
+    const rect = document.getElementById("world").getBoundingClientRect();
+
+    const pointer = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+
+    raycaster.setFromCamera(pointer, camera);
+
+    const woodMeshes = [];
+
+    for (const group of worldChunks.values()) {
+        group.children.forEach(child => {
+            if (child.userData && child.userData.isWoodBlock) {
+                woodMeshes.push(child);
+            }
+        });
+    }
+
+    const hits = raycaster.intersectObjects(woodMeshes, false);
+
+    if (!hits.length || hits[0].distance > 6) return false;
+
+    const block = hits[0].object;
+    const dropPosition = block.position.clone();
+
+    block.parent.remove(block);
+
+    const droppedMesh = new THREE.Mesh(
+        cubeGeometry,
+        woodMaterial
+    );
+
+    droppedMesh.position.copy(dropPosition);
+    droppedMesh.userData.velocityY = 0;
+
+    scene.add(droppedMesh);
+    droppedLogs.push(droppedMesh);
+
+    return true;
+}
+
+function updateDroppedLogs() {
+    if (!scene || !camera) return;
+
+    for (let i = droppedLogs.length - 1; i >= 0; i--) {
+        const log = droppedLogs[i];
+
+        const groundY = terrainHeight(
+            Math.round(log.position.x),
+            Math.round(log.position.z)
+        ) + 1;
+
+        if (log.position.y > groundY) {
+            log.userData.velocityY -= 0.025;
+            log.position.y += log.userData.velocityY;
+
+            if (log.position.y < groundY) {
+                log.position.y = groundY;
+                log.userData.velocityY = 0;
+            }
+        } else {
+            log.position.y = groundY;
+        }
+
+        const dx = log.position.x - player.x;
+        const dz = log.position.z - player.z;
+        const distance = Math.sqrt(dx * dx + dz * dz);
+
+        // Walk close to the dropped wood to collect it.
+        if (!hasWood && distance < 1.35) {
+            hasWood = true;
+
+            if (heldWoodMesh) {
+                heldWoodMesh.visible = true;
+            }
+
+            scene.remove(log);
+            droppedLogs.splice(i, 1);
+        }
+    }
 }
 
 // MOVEMENT
@@ -762,20 +906,15 @@ setupMoveButton("down", "down");
 setupMoveButton("left", "left");
 setupMoveButton("right", "right");
 
-// CAMERA ROTATION + TAP/CLICK TO PUNCH - NO POINTER LOCK
+// CAMERA ROTATION + TAP/CLICK TO INTERACT
 
 const gameElement = document.getElementById("game");
-let pointerDown = false;
-let pointerMoved = false;
-let pointerStartX = 0;
-let pointerStartY = 0;
 
 gameElement.addEventListener("pointerdown", e => {
     if (e.target.closest("#controls")) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
 
     pointerDown = true;
-    dragging = false;
     pointerMoved = false;
     pointerStartX = e.clientX;
     pointerStartY = e.clientY;
@@ -803,9 +942,15 @@ gameElement.addEventListener("pointermove", e => {
     lastPointerX = e.clientX;
 });
 
-function finishPointer() {
-    if (pointerDown && !pointerMoved) {
-        punchHand();
+function finishPointer(e) {
+    if (!pointerDown) return;
+
+    if (!pointerMoved) {
+        const pickedWood = tryPickWood(e.clientX, e.clientY);
+
+        if (!pickedWood) {
+            punchHand();
+        }
     }
 
     pointerDown = false;
@@ -814,7 +959,12 @@ function finishPointer() {
 }
 
 gameElement.addEventListener("pointerup", finishPointer);
-gameElement.addEventListener("pointercancel", finishPointer);
+
+gameElement.addEventListener("pointercancel", () => {
+    pointerDown = false;
+    pointerMoved = false;
+    dragging = false;
+});
 
 gameElement.addEventListener("lostpointercapture", () => {
     pointerDown = false;
@@ -851,6 +1001,8 @@ function backHome() {
 
     handMoving = false;
     dragging = false;
+    pointerDown = false;
+    pointerMoved = false;
 
     cancelAnimationFrame(animationId);
 }
@@ -957,6 +1109,7 @@ function nextUser(wasBanned) {
     document.getElementById("userName").textContent = currentUser;
     document.getElementById("reason").textContent = randomReason;
 }
+
 </script>
 
 </body>
