@@ -130,8 +130,6 @@ input {
     border-color: #b94b65;
 }
 
-/* GAME */
-
 #game {
     display: none;
     position: fixed;
@@ -147,8 +145,6 @@ input {
     display: block;
     touch-action: none;
 }
-
-/* MOVEMENT CONTROLS */
 
 #controls {
     position: absolute;
@@ -189,18 +185,6 @@ input {
     padding: 0 17px;
 }
 
-/* FIRST PERSON HAND */
-
-#hand {
-    position: absolute;
-    right: -15px;
-    bottom: -25px;
-    width: 145px;
-    height: 190px;
-    pointer-events: none;
-    z-index: 4;
-}
-
 @media(max-width: 500px) {
     .bottom-buttons {
         right: 15px;
@@ -225,18 +209,13 @@ input {
         font-size: 11px;
         padding: 0 10px;
     }
-
-    #hand {
-        width: 105px;
-        height: 145px;
-        right: -12px;
-        bottom: -18px;
-    }
 }
 </style>
 </head>
 
 <body>
+
+<!-- HOME -->
 
 <div id="home">
     <button id="playButton" onclick="startGame()">PLAY</button>
@@ -246,6 +225,8 @@ input {
     <button onclick="openWindow('roles')">ROLES</button>
     <button onclick="openWindow('rules')">RULES</button>
 </div>
+
+<!-- RULES -->
 
 <div class="window" id="rules">
     <button class="close" onclick="closeAll()">X</button>
@@ -259,6 +240,8 @@ input {
     </ul>
 </div>
 
+<!-- ROLES -->
+
 <div class="window" id="roles">
     <button class="close" onclick="closeAll()">X</button>
     <h2>ROLES</h2>
@@ -267,6 +250,8 @@ input {
         <button onclick="openLogin('experimental')">EXPERIMENTAL</button>
     </div>
 </div>
+
+<!-- LOGIN -->
 
 <div class="window" id="login">
     <button class="close" onclick="closeAll()">X</button>
@@ -278,11 +263,15 @@ input {
     <p id="message"></p>
 </div>
 
+<!-- MODERATOR PANEL -->
+
 <div class="window" id="panel">
     <button class="close" onclick="closeAll()">X</button>
     <h2>MODERATOR PANEL</h2>
     <button onclick="openBanPanel()">START</button>
 </div>
+
+<!-- BAN PANEL -->
 
 <div class="window" id="banPanel">
     <button class="close" onclick="closeAll()">X</button>
@@ -311,7 +300,6 @@ input {
     <canvas id="world"></canvas>
 
     <div id="controls">
-
         <div id="dpad">
             <button class="move" id="up">▲</button>
             <button class="move" id="left">◀</button>
@@ -320,20 +308,7 @@ input {
         </div>
 
         <button id="backButton" onclick="backHome()">BACK</button>
-
     </div>
-
-    <!-- BLOCKY HAND -->
-    <svg id="hand" viewBox="0 0 145 190">
-        <path d="M65 190 L78 104 L128 94 L145 190 Z"
-              fill="#b97948" stroke="#75472e" stroke-width="3"/>
-        <path d="M78 110 L83 65 L96 59 L106 72 L108 105 Z"
-              fill="#d39762" stroke="#75472e" stroke-width="3"/>
-        <path d="M95 65 L103 40 L116 42 L119 70 Z"
-              fill="#d39762" stroke="#75472e" stroke-width="3"/>
-        <path d="M112 91 L119 65 L133 68 L132 99 Z"
-              fill="#d39762" stroke="#75472e" stroke-width="3"/>
-    </svg>
 
 </div>
 
@@ -349,6 +324,10 @@ let gameStarted = false;
 let yaw = 0;
 let dragging = false;
 let lastPointerX = 0;
+
+let handGroup;
+let handMoving = false;
+let walkTime = 0;
 
 const chunkSize = 16;
 const renderDistance = 2;
@@ -379,6 +358,68 @@ function terrainHeight(x, z) {
         Math.cos(z * 0.13) * 0.7 +
         Math.sin((x + z) * 0.08) * 0.5
     );
+}
+
+// CREATE 3D HAND
+
+function create3DHand() {
+
+    handGroup = new THREE.Group();
+
+    const darkGray = new THREE.MeshLambertMaterial({
+        color: 0x454545
+    });
+
+    const gray = new THREE.MeshLambertMaterial({
+        color: 0x999999
+    });
+
+    const lightGray = new THREE.MeshLambertMaterial({
+        color: 0xb0b0b0
+    });
+
+    function addPart(w, h, d, x, y, z, material) {
+        const geometry = new THREE.BoxGeometry(w, h, d);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        handGroup.add(mesh);
+        return mesh;
+    }
+
+    // DARK GRAY ARM
+    addPart(
+        0.25, 0.55, 0.25,
+        0, -0.28, 0,
+        darkGray
+    );
+
+    // GRAY HAND PALM
+    addPart(
+        0.29, 0.28, 0.22,
+        0, 0.12, 0,
+        gray
+    );
+
+    // FINGERS
+    addPart(0.065, 0.19, 0.10, -0.105, 0.32, 0, lightGray);
+    addPart(0.065, 0.22, 0.10, -0.035, 0.34, 0, gray);
+    addPart(0.065, 0.21, 0.10, 0.035, 0.33, 0, lightGray);
+    addPart(0.065, 0.17, 0.10, 0.105, 0.30, 0, gray);
+
+    // THUMB
+    const thumb = addPart(
+        0.13, 0.09, 0.12,
+        -0.19, 0.12, 0,
+        gray
+    );
+
+    thumb.rotation.z = -0.4;
+
+    // Attach to camera
+    handGroup.position.set(0.48, -0.43, -0.85);
+    handGroup.rotation.set(0.15, -0.12, -0.15);
+
+    camera.add(handGroup);
 }
 
 // DETERMINISTIC RANDOM TREES
@@ -412,14 +453,10 @@ function makeChunk(cx, cz) {
                 dirtPositions.push([wx, y, wz]);
             }
 
-            // Sparse trees: only some positions are selected
-            const treeChance = randomValue(wx, wz);
-
             if (
-                treeChance > 0.985 &&
+                randomValue(wx, wz) > 0.985 &&
                 randomValue(wx + 50, wz + 50) > 0.3
             ) {
-                // Keep trees away from starting position
                 if (Math.abs(wx) < 5 && Math.abs(wz) < 5) continue;
 
                 const treeHeight = 3 + Math.floor(
@@ -430,7 +467,6 @@ function makeChunk(cx, cz) {
                     woodPositions.push([wx, height + ty, wz]);
                 }
 
-                // Blocky leaves
                 for (let lx = -2; lx <= 2; lx++) {
                     for (let lz = -2; lz <= 2; lz++) {
                         for (let ly = treeHeight - 1; ly <= treeHeight + 1; ly++) {
@@ -457,7 +493,7 @@ function makeChunk(cx, cz) {
     const group = new THREE.Group();
 
     function addInstances(positions, material) {
-        if (positions.length === 0) return;
+        if (!positions.length) return;
 
         const mesh = new THREE.InstancedMesh(
             cubeGeometry,
@@ -502,17 +538,15 @@ function updateChunks() {
             Math.abs(z - cz) > renderDistance + 1
         ) {
             scene.remove(group);
-
-            group.traverse(obj => {
-                if (obj.geometry) obj.geometry.dispose();
-            });
-
             worldChunks.delete(key);
         }
     }
 }
 
+// INITIALIZE
+
 function initializeGame() {
+
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87bfe8);
 
@@ -531,9 +565,10 @@ function initializeGame() {
         1000
     );
 
-    // First person camera
-    camera.position.set(0, 3.7, 0);
     scene.add(camera);
+
+    // CREATE HAND AFTER CAMERA
+    create3DHand();
 
     renderer = new THREE.WebGLRenderer({
         canvas: document.getElementById("world"),
@@ -553,6 +588,7 @@ function initializeGame() {
 function startGame() {
     document.getElementById("home").style.display = "none";
     document.getElementById("homeButtons").style.display = "none";
+
     closeAll();
 
     document.getElementById("game").style.display = "block";
@@ -561,10 +597,11 @@ function startGame() {
         initializeGame();
         gameStarted = true;
     } else {
-        updateChunks();
         animate();
     }
 }
+
+// ANIMATION
 
 let animationId;
 
@@ -575,7 +612,6 @@ function animate() {
 
     animationId = requestAnimationFrame(animate);
 
-    // Camera only rotates horizontally
     camera.rotation.order = "YXZ";
     camera.rotation.y = yaw;
     camera.rotation.x = 0;
@@ -586,6 +622,45 @@ function animate() {
         terrainHeight(Math.round(player.x), Math.round(player.z)) + 1.65,
         player.z
     );
+
+    // HAND WALK ANIMATION
+
+    if (handGroup) {
+
+        if (handMoving) {
+
+            walkTime += 0.18;
+
+            handGroup.position.y =
+                -0.43 + Math.sin(walkTime) * 0.045;
+
+            handGroup.rotation.x =
+                0.15 + Math.sin(walkTime) * 0.10;
+
+            handGroup.rotation.z =
+                -0.15 + Math.cos(walkTime) * 0.07;
+
+        } else {
+
+            handGroup.position.y = THREE.MathUtils.lerp(
+                handGroup.position.y,
+                -0.43,
+                0.15
+            );
+
+            handGroup.rotation.x = THREE.MathUtils.lerp(
+                handGroup.rotation.x,
+                0.15,
+                0.15
+            );
+
+            handGroup.rotation.z = THREE.MathUtils.lerp(
+                handGroup.rotation.z,
+                -0.15,
+                0.15
+            );
+        }
+    }
 
     renderer.render(scene, camera);
 }
@@ -600,9 +675,9 @@ const keys = {
 };
 
 function movePlayer() {
+
     let moved = false;
 
-    // Forward direction relative to camera
     const forwardX = -Math.sin(yaw);
     const forwardZ = -Math.cos(yaw);
 
@@ -634,6 +709,8 @@ function movePlayer() {
         player.z += sideZ * speed;
         moved = true;
     }
+
+    handMoving = moved;
 
     if (moved) updateChunks();
 }
@@ -670,7 +747,7 @@ window.addEventListener("keyup", e => {
     if (key === "arrowright" || key === "d") keys.right = false;
 });
 
-// TOUCH BUTTONS
+// ON-SCREEN MOVEMENT
 
 function setupMoveButton(id, direction) {
     const button = document.getElementById(id);
@@ -695,8 +772,7 @@ setupMoveButton("down", "down");
 setupMoveButton("left", "left");
 setupMoveButton("right", "right");
 
-// MOUSE AND TOUCH CAMERA ROTATION
-// No pointer lock. No vertical rotation.
+// CAMERA ROTATION - NO POINTER LOCK
 
 const gameElement = document.getElementById("game");
 
@@ -706,9 +782,7 @@ gameElement.addEventListener("pointerdown", e => {
     dragging = true;
     lastPointerX = e.clientX;
 
-    if (gameElement.setPointerCapture) {
-        gameElement.setPointerCapture(e.pointerId);
-    }
+    gameElement.setPointerCapture(e.pointerId);
 });
 
 gameElement.addEventListener("pointermove", e => {
@@ -717,7 +791,6 @@ gameElement.addEventListener("pointermove", e => {
     const difference = e.clientX - lastPointerX;
 
     yaw -= difference * 0.005;
-
     lastPointerX = e.clientX;
 });
 
@@ -734,6 +807,8 @@ window.addEventListener("blur", () => {
     dragging = false;
 });
 
+// RESIZE
+
 window.addEventListener("resize", () => {
     if (!renderer || !camera) return;
 
@@ -743,14 +818,19 @@ window.addEventListener("resize", () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// BACK
+
 function backHome() {
+
     document.getElementById("game").style.display = "none";
     document.getElementById("home").style.display = "flex";
     document.getElementById("homeButtons").style.display = "flex";
 
     Object.keys(keys).forEach(k => keys[k] = false);
 
+    handMoving = false;
     dragging = false;
+
     cancelAnimationFrame(animationId);
 }
 
@@ -791,6 +871,7 @@ function openLogin(role) {
 }
 
 function login() {
+
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
 
@@ -810,6 +891,8 @@ function login() {
             "INVALID LOGIN DETAILS.";
     }
 }
+
+// BAN PANEL
 
 const users = [];
 
@@ -837,6 +920,7 @@ function openBanPanel() {
 }
 
 function nextUser(wasBanned) {
+
     document.getElementById("status").textContent =
         wasBanned ? "BANNED" : "";
 
@@ -854,6 +938,7 @@ function nextUser(wasBanned) {
     document.getElementById("userName").textContent = currentUser;
     document.getElementById("reason").textContent = randomReason;
 }
+
 </script>
 
 </body>
