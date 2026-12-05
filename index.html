@@ -23,14 +23,6 @@ button, input {
     font-family: inherit;
 }
 
-.bottom-buttons {
-    position: fixed;
-    right: 25px;
-    bottom: 25px;
-    display: flex;
-    gap: 12px;
-}
-
 button {
     background: #39204e;
     border: 1px solid #765493;
@@ -44,6 +36,14 @@ button {
 
 button:hover {
     background: #563275;
+}
+
+.bottom-buttons {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    display: flex;
+    gap: 12px;
 }
 
 .window {
@@ -101,9 +101,46 @@ input {
     outline: none;
 }
 
-#names {
-    line-height: 2;
+#banPanel {
+    width: min(500px, 92vw);
+}
+
+.info {
+    background: #21102f;
+    border: 1px solid #765493;
+    padding: 15px;
+    margin: 15px 0;
+    text-align: left;
     overflow-wrap: anywhere;
+}
+
+.info p {
+    margin: 8px 0;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.action-buttons button {
+    flex: 1;
+}
+
+#status {
+    min-height: 20px;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+#banButton {
+    background: #792c42;
+    border-color: #b94b65;
+}
+
+#banButton:hover {
+    background: #a63852;
 }
 
 @media(max-width: 500px) {
@@ -147,8 +184,7 @@ input {
     <button class="close" onclick="closeAll()">X</button>
     <h2 id="loginTitle">LOGIN</h2>
     <input id="username" placeholder="Enter username">
-    <input id="password" type="password"
-           placeholder="Enter password" style="display:none">
+    <input id="password" type="password" placeholder="Enter password" style="display:none">
     <button onclick="login()">CONTINUE</button>
     <p id="message"></p>
 </div>
@@ -156,12 +192,55 @@ input {
 <div class="window" id="panel">
     <button class="close" onclick="closeAll()">X</button>
     <h2>MODERATOR PANEL</h2>
-    <button onclick="showNames()">START</button>
-    <div id="names"></div>
+    <button onclick="openBanPanel()">START</button>
+</div>
+
+<div class="window" id="banPanel">
+    <button class="close" onclick="closeAll()">X</button>
+
+    <h2>BAN PANEL</h2>
+
+    <div class="info">
+        <p><strong>USER:</strong></p>
+        <p id="userName">---</p>
+
+        <hr style="border-color:#765493">
+
+        <p><strong>REASON:</strong></p>
+        <p id="reason">---</p>
+    </div>
+
+    <div class="action-buttons">
+        <button id="banButton" onclick="nextUser(true)">BAN</button>
+        <button onclick="nextUser(false)">DON'T BAN</button>
+    </div>
+
+    <p id="status"></p>
 </div>
 
 <script>
 let currentRole = "";
+
+const users = [];
+
+for (let i = 1; i <= 99; i++) {
+    users.push("LILHOTDOG" + String(i).padStart(2, "0"));
+}
+
+for (let i = 2; i <= 5; i++) {
+    users.push("JRULER_THELOL" + i);
+}
+
+const reasons = [
+    "INAPPROPRIATE NAME",
+    "CHEATS / EXPLOITS",
+    "USING BAD LANGUAGE",
+    "BUG ABUSING",
+    "AFK FARMING"
+];
+
+let currentUser = "";
+let currentReason = "";
 
 function openWindow(id) {
     closeAll();
@@ -208,23 +287,31 @@ function login() {
     }
 }
 
-function showNames() {
-    const names = [];
+function openBanPanel() {
+    openWindow("banPanel");
+    nextUser(false);
+}
 
-    for (let i = 1; i <= 99; i++) {
-        names.push("LILHOTDOG" + String(i).padStart(2, "0"));
+function nextUser(wasBanned) {
+    if (wasBanned) {
+        document.getElementById("status").textContent = "BANNED";
+    } else {
+        document.getElementById("status").textContent = "";
     }
 
-    for (let i = 2; i <= 5; i++) {
-        names.push("JRULER_THELOL" + i);
-    }
+    let newUser;
 
-    const selected = names[
-        Math.floor(Math.random() * names.length)
-    ];
+    do {
+        newUser = users[Math.floor(Math.random() * users.length)];
+    } while (newUser === currentUser && users.length > 1);
 
-    document.getElementById("names").innerHTML =
-        "<h3>" + selected + "</h3>";
+    currentUser = newUser;
+
+    currentReason =
+        reasons[Math.floor(Math.random() * reasons.length)];
+
+    document.getElementById("userName").textContent = currentUser;
+    document.getElementById("reason").textContent = currentReason;
 }
 </script>
 
