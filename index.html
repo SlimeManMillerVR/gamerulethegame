@@ -1,0 +1,232 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roles & Rules</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #21102f;
+    color: white;
+    font-family: Arial, Helvetica, sans-serif;
+    min-height: 100vh;
+}
+
+button, input {
+    font-family: inherit;
+}
+
+.bottom-buttons {
+    position: fixed;
+    right: 25px;
+    bottom: 25px;
+    display: flex;
+    gap: 12px;
+}
+
+button {
+    background: #39204e;
+    border: 1px solid #765493;
+    color: white;
+    padding: 13px 22px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #563275;
+}
+
+.window {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(430px, 90vw);
+    background: #301941;
+    border: 1px solid #79549a;
+    padding: 25px;
+    box-shadow: 0 10px 50px #0008;
+    text-align: center;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.window h2 {
+    margin-top: 5px;
+}
+
+.close {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    padding: 5px 10px;
+}
+
+.options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.options button {
+    width: 100%;
+}
+
+.rules {
+    text-align: left;
+    line-height: 2.2;
+    padding-left: 20px;
+}
+
+input {
+    display: block;
+    width: 100%;
+    padding: 13px;
+    margin: 15px 0;
+    background: #1d1028;
+    border: 1px solid #765493;
+    color: white;
+    outline: none;
+}
+
+#names {
+    line-height: 2;
+    overflow-wrap: anywhere;
+}
+
+@media(max-width: 500px) {
+    .bottom-buttons {
+        right: 15px;
+        bottom: 15px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="bottom-buttons">
+    <button onclick="openWindow('roles')">ROLES</button>
+    <button onclick="openWindow('rules')">RULES</button>
+</div>
+
+<div class="window" id="rules">
+    <button class="close" onclick="closeAll()">X</button>
+    <h2>RULES</h2>
+    <ul class="rules">
+        <li>FOLLOW THE TOS</li>
+        <li>DON'T USE BAD WORDS</li>
+        <li>BE CAREFUL</li>
+        <li>DON'T USE INAPPROPRIATE NAMES</li>
+        <li>NO EXPLOITS</li>
+    </ul>
+</div>
+
+<div class="window" id="roles">
+    <button class="close" onclick="closeAll()">X</button>
+    <h2>ROLES</h2>
+    <div class="options">
+        <button onclick="openLogin('moderator')">MODERATOR</button>
+        <button onclick="openLogin('experimental')">EXPERIMENTAL</button>
+    </div>
+</div>
+
+<div class="window" id="login">
+    <button class="close" onclick="closeAll()">X</button>
+    <h2 id="loginTitle">LOGIN</h2>
+    <input id="username" placeholder="Enter username">
+    <input id="password" type="password"
+           placeholder="Enter password" style="display:none">
+    <button onclick="login()">CONTINUE</button>
+    <p id="message"></p>
+</div>
+
+<div class="window" id="panel">
+    <button class="close" onclick="closeAll()">X</button>
+    <h2>MODERATOR PANEL</h2>
+    <button onclick="showNames()">START</button>
+    <div id="names"></div>
+</div>
+
+<script>
+let currentRole = "";
+
+function openWindow(id) {
+    closeAll();
+    document.getElementById(id).style.display = "block";
+}
+
+function closeAll() {
+    document.querySelectorAll(".window").forEach(w => {
+        w.style.display = "none";
+    });
+}
+
+function openLogin(role) {
+    currentRole = role;
+    openWindow("login");
+
+    document.getElementById("loginTitle").textContent =
+        role === "moderator" ? "MODERATOR LOGIN" : "EXPERIMENTAL LOGIN";
+
+    document.getElementById("username").value = "";
+    document.getElementById("password").value = "";
+    document.getElementById("message").textContent = "";
+
+    document.getElementById("password").style.display =
+        role === "moderator" ? "block" : "none";
+}
+
+function login() {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+
+    if (currentRole === "experimental") {
+        document.getElementById("message").textContent =
+            "EXPERIMENTAL MODE IS NOT AVAILABLE YET.";
+        return;
+    }
+
+    if (username === "COOLEST_GUY" &&
+        password === "COOLES-FX57/APP") {
+        openWindow("panel");
+    } else {
+        document.getElementById("message").textContent =
+            "INVALID LOGIN DETAILS.";
+    }
+}
+
+function showNames() {
+    const names = [];
+
+    for (let i = 1; i <= 99; i++) {
+        names.push("LILHOTDOG" + String(i).padStart(2, "0"));
+    }
+
+    for (let i = 2; i <= 5; i++) {
+        names.push("JRULER_THELOL" + i);
+    }
+
+    const selected = names[
+        Math.floor(Math.random() * names.length)
+    ];
+
+    document.getElementById("names").innerHTML =
+        "<h3>" + selected + "</h3>";
+}
+</script>
+
+</body>
+</html>
